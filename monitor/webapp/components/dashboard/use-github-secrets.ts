@@ -90,7 +90,7 @@ export function useGithubSecrets({
       return;
     }
     void loadGithubSecrets(githubSecretsSiteName);
-  }, [adminUnlocked, githubSecretsSiteName, loadGithubSecrets]);
+  }, [adminUnlocked, githubSecretsSiteName]);
 
   const updateGithubSecretDraft = useEffectEvent(
     (field: keyof GithubSecretDraft, value: string) => {

@@ -32,9 +32,12 @@ export function useDashboardController(initialSnapshot: DashboardSnapshot) {
   const [adminUnlocked, setAdminUnlocked] = useState(false);
   const [busyActionKey, setBusyActionKey] = useState<string | null>(null);
   const [configBusy, setConfigBusy] = useState(false);
-  const [siteDrafts, setSiteDrafts] = useState<Record<string, SiteDeploymentSettings>>(
-    deriveSiteDrafts(initialSnapshot)
+  // Holds only the sites with unsaved "Push to Main" edits. Every other site shows what the
+  // snapshot says, so a poll or Refresh updates it and leaves the edited sites alone.
+  const [editedSiteDrafts, setEditedSiteDrafts] = useState<Record<string, SiteDeploymentSettings>>(
+    {}
   );
+  const siteDrafts = { ...deriveSiteDrafts(snapshot), ...editedSiteDrafts };
   const [siteSaveKey, setSiteSaveKey] = useState<string | null>(null);
   const [newSiteDraft, setNewSiteDraft] = useState<NewSiteDraft>(EMPTY_NEW_SITE_DRAFT);
   const secrets = useGithubSecrets({ snapshot, adminToken, adminUnlocked, setAdminMessage });
@@ -53,7 +56,6 @@ export function useDashboardController(initialSnapshot: DashboardSnapshot) {
       const nextSnapshot = (await response.json()) as DashboardSnapshot;
       startTransition(() => {
         setSnapshot(nextSnapshot);
-        setSiteDrafts(deriveSiteDrafts(nextSnapshot));
         setError(null);
       });
     } catch (refreshError) {
@@ -79,7 +81,7 @@ export function useDashboardController(initialSnapshot: DashboardSnapshot) {
       startTransition(() => {
         setConfigDocument(nextConfig);
         setConfigDraft(nextConfig.raw);
-        setSiteDrafts(deriveSiteDrafts(snapshot));
+        setEditedSiteDrafts({});
         setConfigMessage(null);
         setAdminMessage(null);
         secrets.setGithubSecretsMessage(null);
@@ -104,7 +106,7 @@ export function useDashboardController(initialSnapshot: DashboardSnapshot) {
 
     setAdminToken(storedToken);
     void loadConfig(storedToken);
-  }, [loadConfig]);
+  }, []);
 
   useEffect(() => {
     const intervalId = setInterval(() => {
@@ -112,7 +114,7 @@ export function useDashboardController(initialSnapshot: DashboardSnapshot) {
     }, 30000);
 
     return () => clearInterval(intervalId);
-  }, [refreshSnapshot]);
+  }, []);
 
   const unlockAdminControls = useEffectEvent(async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -152,7 +154,7 @@ export function useDashboardController(initialSnapshot: DashboardSnapshot) {
         setConfigDocument(payload.config);
         setConfigDraft(payload.config.raw);
         setSnapshot(payload.snapshot);
-        setSiteDrafts(deriveSiteDrafts(payload.snapshot));
+        setEditedSiteDrafts({});
         setConfigMessage(`Saved ${payload.config.path} and refreshed the dashboard.`);
         setAdminMessage(null);
         setError(null);
@@ -198,7 +200,7 @@ export function useDashboardController(initialSnapshot: DashboardSnapshot) {
           setConfigDraft(payload.config.raw);
         }
         setSnapshot(payload.snapshot);
-        setSiteDrafts(deriveSiteDrafts(payload.snapshot));
+        setEditedSiteDrafts({});
         setActionResult(payload.result);
         setAdminMessage(null);
         setError(null);
@@ -267,7 +269,7 @@ export function useDashboardController(initialSnapshot: DashboardSnapshot) {
           setConfigDraft(payload.config.raw);
         }
         setSnapshot(payload.snapshot);
-        setSiteDrafts(deriveSiteDrafts(payload.snapshot));
+        setEditedSiteDrafts({});
         setActionResult(payload.result);
         setNewSiteDraft(EMPTY_NEW_SITE_DRAFT);
         setAdminMessage(null);
@@ -298,7 +300,7 @@ export function useDashboardController(initialSnapshot: DashboardSnapshot) {
     setAdminUnlocked(false);
     setConfigDocument(null);
     setConfigDraft("");
-    setSiteDrafts(deriveSiteDrafts(snapshot));
+    setEditedSiteDrafts({});
     setConfigMessage(null);
     secrets.resetGithubSecrets();
     domains.resetDomainRecords();
@@ -308,18 +310,10 @@ export function useDashboardController(initialSnapshot: DashboardSnapshot) {
 
   const updateSiteDraft = useEffectEvent(
     (siteName: string, field: keyof Omit<SiteDeploymentSettings, "siteName">, value: string) => {
-      setSiteDrafts((current) => ({
+      const shownDraft = siteDrafts[siteName];
+      setEditedSiteDrafts((current) => ({
         ...current,
-        [siteName]: {
-          ...(current[siteName] || {
-            siteName,
-            repoUrl: "",
-            webhookRepo: "",
-            branch: "",
-            checkoutPath: "",
-          }),
-          [field]: value,
-        },
+        [siteName]: { ...(current[siteName] || shownDraft), [field]: value },
       }));
     }
   );
@@ -356,7 +350,7 @@ export function useDashboardController(initialSnapshot: DashboardSnapshot) {
         setConfigDocument(payload.config);
         setConfigDraft(payload.config.raw);
         setSnapshot(payload.snapshot);
-        setSiteDrafts(deriveSiteDrafts(payload.snapshot));
+        setEditedSiteDrafts({});
         setAdminMessage(null);
         setError(null);
       });

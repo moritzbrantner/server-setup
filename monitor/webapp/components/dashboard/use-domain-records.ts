@@ -91,7 +91,7 @@ export function useDomainRecords({
       return;
     }
     void loadDomainRecords(domainRecordsSiteName);
-  }, [adminUnlocked, domainRecordsSiteName, loadDomainRecords]);
+  }, [adminUnlocked, domainRecordsSiteName]);
 
   const updateDomainRecordDraft = useEffectEvent(
     (field: keyof DomainRecordDraft, value: string) => {
